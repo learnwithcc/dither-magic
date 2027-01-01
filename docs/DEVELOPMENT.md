@@ -302,15 +302,24 @@ This creates optimized static files in the `static/` directory.
 
 ### Production Deployment
 
-1. Build the frontend
-2. Set environment variables:
-   ```bash
-   export FLASK_ENV=production
-   ```
-3. Run with a production WSGI server:
-   ```bash
-   gunicorn app:app
-   ```
+The live app is deployed by Coolify from `main` using Nixpacks. `nixpacks.toml` tells
+Nixpacks to build it as a Python app and start Flask with gunicorn on the port Coolify
+provides (3000 by default). Dependencies come from `uv.lock`.
+
+The deploy does not build the frontend. Flask serves the files committed in `static/`,
+so after changing anything in `src/`, run the build and commit the result. The build
+empties `static/` first, so restore the algorithm icons afterwards:
+
+```bash
+npm run build
+git checkout -- static/img
+```
+
+To run the production server yourself:
+
+```bash
+gunicorn app:app --bind 0.0.0.0:3000
+```
 
 ## Common Development Tasks
 
