@@ -1,0 +1,8 @@
+# Coolify builds this app with Nixpacks. Because the repo has a package.json with
+# Vite, Nixpacks would otherwise treat it as a static site and never start Flask.
+# Flask serves both the API and the built frontend that is committed in static/.
+providers = ["python"]
+
+[start]
+# Dithering a large photo in colour can take minutes, hence the long timeout.
+cmd = "gunicorn app:app --bind 0.0.0.0:${PORT:-3000} --workers 2 --threads 4 --timeout 600 --access-logfile -"
