@@ -95,6 +95,7 @@ dither-magic/
 ├── dithering.py          # Dithering algorithms
 ├── color_dithering.py    # Color dithering support
 ├── pixel_loops.py        # Fast pixel processing shared by both
+├── image_loading.py      # Opens uploads, turned upright by their orientation tag
 ├── palettes.py           # Color palette definitions
 ├── src/                  # Frontend source
 │   ├── components/       # React components

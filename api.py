@@ -9,9 +9,9 @@ Separate from the main web interface endpoint for clearer API versioning.
 import json
 from flask import Blueprint, request, jsonify, send_file
 from werkzeug.utils import secure_filename
-from PIL import Image
 import io
 import os
+from image_loading import open_upright
 from dithering import (
     floyd_steinberg_dither, ordered_dither, atkinson_dither, bayer_dither,
     stucki_dither, jarvis_dither, burkes_dither,
@@ -117,9 +117,7 @@ def api_dither_image():
         custom_palette = request.form.get('custom_palette')
 
         try:
-            with Image.open(filepath) as img:
-                img = img.convert('RGB')
-
+            with open_upright(filepath) as img:
                 # Get palette colors
                 if custom_palette:
                     palette = [tuple(c) for c in json.loads(custom_palette)]
