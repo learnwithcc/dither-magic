@@ -81,7 +81,7 @@ Custom components built with Radix UI primitives:
 
 ## Performance Considerations
 
-- **NumPy Optimization**: Use NumPy for efficient image processing
+- **Compiled pixel loops**: Error diffusion runs in Numba-compiled loops, the other styles in NumPy (`pixel_loops.py`)
 - **Client-side Preview**: Implement client-side image preview to avoid unnecessary uploads
 - **Batch Processing**: Batch process multiple algorithms to reduce overhead
 - **Stream Downloads**: Stream large file downloads for better memory usage
@@ -94,6 +94,7 @@ dither-magic/
 ├── api.py                 # API blueprint
 ├── dithering.py          # Dithering algorithms
 ├── color_dithering.py    # Color dithering support
+├── pixel_loops.py        # Fast pixel processing shared by both
 ├── palettes.py           # Color palette definitions
 ├── src/                  # Frontend source
 │   ├── components/       # React components

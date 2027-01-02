@@ -22,7 +22,7 @@ cd dither-magic
 
 **Python Backend:**
 ```bash
-pip install pillow numpy werkzeug flask pytest
+pip install pillow numpy numba scipy werkzeug flask pytest
 ```
 
 **Frontend:**
@@ -367,6 +367,10 @@ debugger;
 ### Backend
 
 - Use NumPy for array operations (much faster than Python loops)
+- Where each pixel depends on the one before it, put the loop in `pixel_loops.py`, where
+  Numba compiles it. That adds about a second when the server starts
+- Run `pytest tests/` after changing `pixel_loops.py`. It compares every style with a slow
+  reference version, pixel by pixel
 - Profile with cProfile for bottlenecks
 - Consider caching for repeated operations
 - Use appropriate image formats (PNG for output)

@@ -174,26 +174,23 @@ def dither_api():
 
 ### Processing Time
 
-Approximate processing times by image size and algorithm:
+Approximate time to dither an image and save the PNG, measured on a 2.3 GHz Xeon. Upload
+and download come on top:
 
-| Image Size | Fast Algorithms* | Medium Algorithms** | Slow Algorithms*** |
-|------------|------------------|---------------------|-------------------|
-| < 1MB | 1-2s | 2-4s | 3-6s |
-| 1-5MB | 3-5s | 5-10s | 10-20s |
-| 5-10MB | 10-15s | 15-30s | 30-60s |
-| 10-32MB | 20-40s | 40-90s | 90-180s |
+| Image | Black and white | Game Boy (4 colors) | NES (24 colors) |
+|-------|-----------------|---------------------|-----------------|
+| 736 x 2461 | under 0.2s | under 0.2s | under 0.4s |
+| 3024 x 4032 (12 MP phone photo) | under 1s | about 1s | about 2s |
+| 6048 x 8064 (48 MP) | 1-4s | 2-4s | 3-9s |
 
-\* Fast: ordered, bayer, sierra-lite
-** Medium: floyd-steinberg, atkinson, burkes, sierra-two-row
-*** Slow: stucki, jarvis, sierra, halftone, blue-noise
+The choice of algorithm makes little difference.
 
 ### Optimization Tips
 
 1. **Resize images client-side** before uploading
-2. **Use faster algorithms** for real-time or preview use cases
-3. **Implement caching** for repeated requests
-4. **Use async processing** for batch operations
-5. **Compress images** before uploading
+2. **Implement caching** for repeated requests
+3. **Use async processing** for batch operations
+4. **Compress images** before uploading
 
 ### Memory Usage
 

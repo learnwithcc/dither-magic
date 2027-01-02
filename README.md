@@ -165,7 +165,7 @@ Then open http://localhost:5173 in your browser.
 
 - **Maximum file size**: 32MB per image
 - **Supported formats**: PNG, JPEG, GIF, WebP
-- **Processing time**: 1-60 seconds depending on image size and algorithm
+- **Processing time**: under 3 seconds for a 12 MP phone photo, plus upload and download
 - **Recommended**: Images under 5MB for optimal performance
 
 ## 🤝 Contributing
