@@ -10,8 +10,9 @@ import os
 import json
 from flask import Flask, render_template, request, jsonify, send_file, send_from_directory
 from werkzeug.utils import secure_filename
-from PIL import Image, UnidentifiedImageError
+from PIL import UnidentifiedImageError
 import io
+from image_loading import open_upright
 from dithering import (
     floyd_steinberg_dither, ordered_dither, atkinson_dither, bayer_dither,
     stucki_dither, jarvis_dither, burkes_dither,
@@ -153,7 +154,7 @@ def dither_image():
         palette_id = request.form.get('palette', 'bw')
         custom_palette = request.form.get('custom_palette')
 
-        img = Image.open(file.stream).convert('RGB')  # Convert to RGB to ensure compatibility
+        img = open_upright(file.stream)
 
         # Get palette colors
         if custom_palette:
