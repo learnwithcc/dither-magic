@@ -1,13 +1,26 @@
 """
 Image dithering algorithms implementation.
 
-This module provides four different dithering algorithms for converting
-grayscale images to black and white using various error diffusion and
-threshold-based techniques.
+This module provides the dithering algorithms for converting grayscale images
+to black and white using various error diffusion and threshold-based techniques.
+The per-pixel work happens in pixel_loops.py.
 """
+
+from functools import lru_cache
 
 import numpy as np
 from PIL import Image
+
+import pixel_loops
+
+# 4x4 Bayer threshold matrix, shared by the ordered and Bayer styles
+BAYER_MATRIX = np.array([
+    [0, 8, 2, 10],
+    [12, 4, 14, 6],
+    [3, 11, 1, 9],
+    [15, 7, 13, 5]
+])
+
 
 def floyd_steinberg_dither(image):
     """
@@ -33,27 +46,9 @@ def floyd_steinberg_dither(image):
         >>> dithered = floyd_steinberg_dither(img)
         >>> dithered.save('output.png')
     """
-    img = image.convert('L')
-    arr = np.array(img, dtype=float)
-    h, w = arr.shape
+    pixels = np.asarray(image.convert('L'))
+    return Image.fromarray(pixel_loops.diffuse_gray(pixels, pixel_loops.FLOYD_STEINBERG))
 
-    for y in range(h):
-        for x in range(w):
-            old_pixel = arr[y, x]
-            new_pixel = 255 if old_pixel > 127 else 0
-            arr[y, x] = new_pixel
-            error = old_pixel - new_pixel
-
-            if x + 1 < w:
-                arr[y, x + 1] += error * 7 / 16
-            if y + 1 < h:
-                if x > 0:
-                    arr[y + 1, x - 1] += error * 3 / 16
-                arr[y + 1, x] += error * 5 / 16
-                if x + 1 < w:
-                    arr[y + 1, x + 1] += error * 1 / 16
-
-    return Image.fromarray(arr.astype(np.uint8))
 
 def ordered_dither(image):
     """
@@ -78,23 +73,9 @@ def ordered_dither(image):
         >>> dithered = ordered_dither(img)
         >>> dithered.save('output.png')
     """
-    img = image.convert('L')
-    arr = np.array(img)
-    h, w = arr.shape
+    pixels = np.asarray(image.convert('L'))
+    return Image.fromarray(pixel_loops.threshold_gray(pixels, BAYER_MATRIX * 16))
 
-    threshold_map = np.array([
-        [0, 8, 2, 10],
-        [12, 4, 14, 6],
-        [3, 11, 1, 9],
-        [15, 7, 13, 5]
-    ]) * 16
-
-    for y in range(h):
-        for x in range(w):
-            threshold = threshold_map[y % 4, x % 4]
-            arr[y, x] = 255 if arr[y, x] > threshold else 0
-
-    return Image.fromarray(arr)
 
 def atkinson_dither(image):
     """
@@ -124,31 +105,9 @@ def atkinson_dither(image):
         >>> dithered = atkinson_dither(img)
         >>> dithered.save('output.png')
     """
-    img = image.convert('L')
-    arr = np.array(img, dtype=float)
-    h, w = arr.shape
+    pixels = np.asarray(image.convert('L'))
+    return Image.fromarray(pixel_loops.diffuse_gray(pixels, pixel_loops.ATKINSON))
 
-    for y in range(h):
-        for x in range(w):
-            old_pixel = arr[y, x]
-            new_pixel = 255 if old_pixel > 127 else 0
-            arr[y, x] = new_pixel
-            error = (old_pixel - new_pixel) / 8
-
-            if x + 1 < w:
-                arr[y, x + 1] += error
-            if x + 2 < w:
-                arr[y, x + 2] += error
-            if y + 1 < h:
-                arr[y + 1, x] += error
-                if x + 1 < w:
-                    arr[y + 1, x + 1] += error
-                if x - 1 >= 0:
-                    arr[y + 1, x - 1] += error
-            if y + 2 < h:
-                arr[y + 2, x] += error
-
-    return Image.fromarray(arr.astype(np.uint8))
 
 def bayer_dither(image):
     """
@@ -171,23 +130,8 @@ def bayer_dither(image):
         >>> dithered = bayer_dither(img)
         >>> dithered.save('output.png')
     """
-    img = image.convert('L')
-    arr = np.array(img)
-    h, w = arr.shape
-
-    bayer_matrix = np.array([
-        [0, 8, 2, 10],
-        [12, 4, 14, 6],
-        [3, 11, 1, 9],
-        [15, 7, 13, 5]
-    ]) / 16
-
-    for y in range(h):
-        for x in range(w):
-            threshold = bayer_matrix[y % 4, x % 4]
-            arr[y, x] = 255 if arr[y, x] / 255 > threshold else 0
-
-    return Image.fromarray(arr)
+    pixels = np.asarray(image.convert('L'))
+    return Image.fromarray(pixel_loops.threshold_gray(pixels, BAYER_MATRIX / 16, scale=255))
 
 
 def stucki_dither(image):
@@ -209,48 +153,8 @@ def stucki_dither(image):
     Returns:
         PIL.Image: Dithered black and white image.
     """
-    img = image.convert('L')
-    arr = np.array(img, dtype=float)
-    h, w = arr.shape
-
-    for y in range(h):
-        for x in range(w):
-            old_pixel = arr[y, x]
-            new_pixel = 255 if old_pixel > 127 else 0
-            arr[y, x] = new_pixel
-            error = old_pixel - new_pixel
-
-            # Row 0 (current row)
-            if x + 1 < w:
-                arr[y, x + 1] += error * 8 / 42
-            if x + 2 < w:
-                arr[y, x + 2] += error * 4 / 42
-
-            # Row 1
-            if y + 1 < h:
-                if x - 2 >= 0:
-                    arr[y + 1, x - 2] += error * 2 / 42
-                if x - 1 >= 0:
-                    arr[y + 1, x - 1] += error * 4 / 42
-                arr[y + 1, x] += error * 8 / 42
-                if x + 1 < w:
-                    arr[y + 1, x + 1] += error * 4 / 42
-                if x + 2 < w:
-                    arr[y + 1, x + 2] += error * 2 / 42
-
-            # Row 2
-            if y + 2 < h:
-                if x - 2 >= 0:
-                    arr[y + 2, x - 2] += error * 1 / 42
-                if x - 1 >= 0:
-                    arr[y + 2, x - 1] += error * 2 / 42
-                arr[y + 2, x] += error * 4 / 42
-                if x + 1 < w:
-                    arr[y + 2, x + 1] += error * 2 / 42
-                if x + 2 < w:
-                    arr[y + 2, x + 2] += error * 1 / 42
-
-    return Image.fromarray(arr.astype(np.uint8))
+    pixels = np.asarray(image.convert('L'))
+    return Image.fromarray(pixel_loops.diffuse_gray(pixels, pixel_loops.STUCKI))
 
 
 def jarvis_dither(image):
@@ -272,48 +176,8 @@ def jarvis_dither(image):
     Returns:
         PIL.Image: Dithered black and white image.
     """
-    img = image.convert('L')
-    arr = np.array(img, dtype=float)
-    h, w = arr.shape
-
-    for y in range(h):
-        for x in range(w):
-            old_pixel = arr[y, x]
-            new_pixel = 255 if old_pixel > 127 else 0
-            arr[y, x] = new_pixel
-            error = old_pixel - new_pixel
-
-            # Row 0
-            if x + 1 < w:
-                arr[y, x + 1] += error * 7 / 48
-            if x + 2 < w:
-                arr[y, x + 2] += error * 5 / 48
-
-            # Row 1
-            if y + 1 < h:
-                if x - 2 >= 0:
-                    arr[y + 1, x - 2] += error * 3 / 48
-                if x - 1 >= 0:
-                    arr[y + 1, x - 1] += error * 5 / 48
-                arr[y + 1, x] += error * 7 / 48
-                if x + 1 < w:
-                    arr[y + 1, x + 1] += error * 5 / 48
-                if x + 2 < w:
-                    arr[y + 1, x + 2] += error * 3 / 48
-
-            # Row 2
-            if y + 2 < h:
-                if x - 2 >= 0:
-                    arr[y + 2, x - 2] += error * 1 / 48
-                if x - 1 >= 0:
-                    arr[y + 2, x - 1] += error * 3 / 48
-                arr[y + 2, x] += error * 5 / 48
-                if x + 1 < w:
-                    arr[y + 2, x + 1] += error * 3 / 48
-                if x + 2 < w:
-                    arr[y + 2, x + 2] += error * 1 / 48
-
-    return Image.fromarray(arr.astype(np.uint8))
+    pixels = np.asarray(image.convert('L'))
+    return Image.fromarray(pixel_loops.diffuse_gray(pixels, pixel_loops.JARVIS))
 
 
 def burkes_dither(image):
@@ -334,36 +198,8 @@ def burkes_dither(image):
     Returns:
         PIL.Image: Dithered black and white image.
     """
-    img = image.convert('L')
-    arr = np.array(img, dtype=float)
-    h, w = arr.shape
-
-    for y in range(h):
-        for x in range(w):
-            old_pixel = arr[y, x]
-            new_pixel = 255 if old_pixel > 127 else 0
-            arr[y, x] = new_pixel
-            error = old_pixel - new_pixel
-
-            # Row 0
-            if x + 1 < w:
-                arr[y, x + 1] += error * 8 / 32
-            if x + 2 < w:
-                arr[y, x + 2] += error * 4 / 32
-
-            # Row 1
-            if y + 1 < h:
-                if x - 2 >= 0:
-                    arr[y + 1, x - 2] += error * 2 / 32
-                if x - 1 >= 0:
-                    arr[y + 1, x - 1] += error * 4 / 32
-                arr[y + 1, x] += error * 8 / 32
-                if x + 1 < w:
-                    arr[y + 1, x + 1] += error * 4 / 32
-                if x + 2 < w:
-                    arr[y + 1, x + 2] += error * 2 / 32
-
-    return Image.fromarray(arr.astype(np.uint8))
+    pixels = np.asarray(image.convert('L'))
+    return Image.fromarray(pixel_loops.diffuse_gray(pixels, pixel_loops.BURKES))
 
 
 def sierra_dither(image):
@@ -385,44 +221,8 @@ def sierra_dither(image):
     Returns:
         PIL.Image: Dithered black and white image.
     """
-    img = image.convert('L')
-    arr = np.array(img, dtype=float)
-    h, w = arr.shape
-
-    for y in range(h):
-        for x in range(w):
-            old_pixel = arr[y, x]
-            new_pixel = 255 if old_pixel > 127 else 0
-            arr[y, x] = new_pixel
-            error = old_pixel - new_pixel
-
-            # Row 0
-            if x + 1 < w:
-                arr[y, x + 1] += error * 5 / 32
-            if x + 2 < w:
-                arr[y, x + 2] += error * 3 / 32
-
-            # Row 1
-            if y + 1 < h:
-                if x - 2 >= 0:
-                    arr[y + 1, x - 2] += error * 2 / 32
-                if x - 1 >= 0:
-                    arr[y + 1, x - 1] += error * 4 / 32
-                arr[y + 1, x] += error * 5 / 32
-                if x + 1 < w:
-                    arr[y + 1, x + 1] += error * 4 / 32
-                if x + 2 < w:
-                    arr[y + 1, x + 2] += error * 2 / 32
-
-            # Row 2
-            if y + 2 < h:
-                if x - 1 >= 0:
-                    arr[y + 2, x - 1] += error * 2 / 32
-                arr[y + 2, x] += error * 3 / 32
-                if x + 1 < w:
-                    arr[y + 2, x + 1] += error * 2 / 32
-
-    return Image.fromarray(arr.astype(np.uint8))
+    pixels = np.asarray(image.convert('L'))
+    return Image.fromarray(pixel_loops.diffuse_gray(pixels, pixel_loops.SIERRA))
 
 
 def sierra_two_row_dither(image):
@@ -442,36 +242,8 @@ def sierra_two_row_dither(image):
     Returns:
         PIL.Image: Dithered black and white image.
     """
-    img = image.convert('L')
-    arr = np.array(img, dtype=float)
-    h, w = arr.shape
-
-    for y in range(h):
-        for x in range(w):
-            old_pixel = arr[y, x]
-            new_pixel = 255 if old_pixel > 127 else 0
-            arr[y, x] = new_pixel
-            error = old_pixel - new_pixel
-
-            # Row 0
-            if x + 1 < w:
-                arr[y, x + 1] += error * 4 / 16
-            if x + 2 < w:
-                arr[y, x + 2] += error * 3 / 16
-
-            # Row 1
-            if y + 1 < h:
-                if x - 2 >= 0:
-                    arr[y + 1, x - 2] += error * 1 / 16
-                if x - 1 >= 0:
-                    arr[y + 1, x - 1] += error * 2 / 16
-                arr[y + 1, x] += error * 3 / 16
-                if x + 1 < w:
-                    arr[y + 1, x + 1] += error * 2 / 16
-                if x + 2 < w:
-                    arr[y + 1, x + 2] += error * 1 / 16
-
-    return Image.fromarray(arr.astype(np.uint8))
+    pixels = np.asarray(image.convert('L'))
+    return Image.fromarray(pixel_loops.diffuse_gray(pixels, pixel_loops.SIERRA_TWO_ROW))
 
 
 def sierra_lite_dither(image):
@@ -491,25 +263,8 @@ def sierra_lite_dither(image):
     Returns:
         PIL.Image: Dithered black and white image.
     """
-    img = image.convert('L')
-    arr = np.array(img, dtype=float)
-    h, w = arr.shape
-
-    for y in range(h):
-        for x in range(w):
-            old_pixel = arr[y, x]
-            new_pixel = 255 if old_pixel > 127 else 0
-            arr[y, x] = new_pixel
-            error = old_pixel - new_pixel
-
-            if x + 1 < w:
-                arr[y, x + 1] += error * 2 / 4
-            if y + 1 < h:
-                if x - 1 >= 0:
-                    arr[y + 1, x - 1] += error * 1 / 4
-                arr[y + 1, x] += error * 1 / 4
-
-    return Image.fromarray(arr.astype(np.uint8))
+    pixels = np.asarray(image.convert('L'))
+    return Image.fromarray(pixel_loops.diffuse_gray(pixels, pixel_loops.SIERRA_LITE))
 
 
 def halftone_dither(image, dot_size=4):
@@ -526,34 +281,13 @@ def halftone_dither(image, dot_size=4):
     Returns:
         PIL.Image: Halftone dithered image.
     """
-    img = image.convert('L')
-    arr = np.array(img)
-    h, w = arr.shape
+    pixels = np.asarray(image.convert('L'))
 
-    # Create output array (white background)
-    output = np.ones((h, w), dtype=np.uint8) * 255
-
-    # Create coordinate grids for circle calculations
-    y_coords, x_coords = np.ogrid[:dot_size, :dot_size]
-    center = dot_size / 2
-
-    for y in range(0, h - dot_size + 1, dot_size):
-        for x in range(0, w - dot_size + 1, dot_size):
-            # Calculate average intensity in this cell
-            cell = arr[y:y + dot_size, x:x + dot_size]
-            avg_intensity = np.mean(cell)
-
-            # Calculate dot radius based on intensity (darker = larger)
-            max_radius = dot_size / 2
-            radius = max_radius * (1 - avg_intensity / 255)
-
-            # Create circular mask
-            distance = np.sqrt((x_coords - center + 0.5) ** 2 +
-                             (y_coords - center + 0.5) ** 2)
-            mask = distance <= radius
-
-            # Apply dot
-            output[y:y + dot_size, x:x + dot_size][mask] = 0
+    # White background with one black dot per cell (darker = larger)
+    output = np.full(pixels.shape, 255, dtype=np.uint8)
+    average = pixel_loops.cell_means(pixels, dot_size)
+    radius = dot_size / 2 * (1 - average / 255)
+    pixel_loops.draw_dots(output, radius, 0, dot_size)
 
     return Image.fromarray(output)
 
@@ -583,8 +317,10 @@ def generate_blue_noise(size=64):
     return noise
 
 
-# Pre-generate blue noise texture
-BLUE_NOISE_MAP = None
+@lru_cache(maxsize=1)
+def blue_noise_map():
+    """Return the 64x64 blue noise texture, generated on first use."""
+    return generate_blue_noise(64)
 
 
 def blue_noise_dither(image):
@@ -601,20 +337,5 @@ def blue_noise_dither(image):
     Returns:
         PIL.Image: Blue noise dithered image.
     """
-    global BLUE_NOISE_MAP
-
-    if BLUE_NOISE_MAP is None:
-        BLUE_NOISE_MAP = generate_blue_noise(64)
-
-    img = image.convert('L')
-    arr = np.array(img, dtype=float) / 255.0
-    h, w = arr.shape
-
-    noise_h, noise_w = BLUE_NOISE_MAP.shape
-
-    for y in range(h):
-        for x in range(w):
-            threshold = BLUE_NOISE_MAP[y % noise_h, x % noise_w]
-            arr[y, x] = 255 if arr[y, x] > threshold else 0
-
-    return Image.fromarray(arr.astype(np.uint8))
+    pixels = np.asarray(image.convert('L'))
+    return Image.fromarray(pixel_loops.threshold_gray(pixels, blue_noise_map(), scale=255.0))

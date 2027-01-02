@@ -4,5 +4,5 @@
 providers = ["python"]
 
 [start]
-# Dithering a large photo in colour can take minutes, hence the long timeout.
+# The long timeout is a margin for very large images; a phone photo takes seconds.
 cmd = "gunicorn app:app --bind 0.0.0.0:${PORT:-3000} --workers 2 --threads 4 --timeout 600 --access-logfile -"
